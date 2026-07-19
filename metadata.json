@@ -1,0 +1,6 @@
+{
+  "name": "CardioTwin",
+  "description": "An Explainable Multimodal Foundation Model and Dynamic Cardiovascular Digital Twin for Heart Failure Prognostication and Therapy Optimization",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
