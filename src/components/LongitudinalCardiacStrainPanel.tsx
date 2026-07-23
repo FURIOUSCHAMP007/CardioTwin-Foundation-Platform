@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend, ReferenceArea } from 'recharts';
 import { Activity, History, Download } from 'lucide-react';
 
 interface GLSDataPoint {
@@ -22,6 +22,7 @@ export const LongitudinalCardiacStrainPanel: React.FC<{ activePatient: any }> = 
   const [highlights, setHighlights] = useState<{ start: number, end: number, text: string }[]>([]);
   const [highlightMode, setHighlightMode] = useState(false);
   const [highlightRange, setHighlightRange] = useState<{ start: number | null, end: number | null }>({ start: null, end: null });
+  const [hoveredSegment, setHoveredSegment] = useState<any>(null);
 
   const handleChartClick = (e: any) => {
     if (!highlightMode || !e || e.activeLabel === undefined) return;
@@ -178,7 +179,7 @@ export const LongitudinalCardiacStrainPanel: React.FC<{ activePatient: any }> = 
               <Tooltip />
               <Legend fontSize={10} />
               {highlights.map((h, i) => (
-                <ReferenceArea key={i} x1={h.start} x2={h.end} fill="blue" fillOpacity={0.1} />
+                <ReferenceArea key={i} x1={h.start} x2={h.end} {...{ fill: 'blue', fillOpacity: 0.1 } as any} />
               ))}
               <Line type="monotone" dataKey="basal" stroke="#8884d8" name="Basal" strokeWidth={2} />
               <Line type="monotone" dataKey="mid" stroke="#82ca9d" name="Mid" strokeWidth={2} />

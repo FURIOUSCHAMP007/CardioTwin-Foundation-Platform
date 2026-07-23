@@ -159,6 +159,44 @@ Please format your response in professional medical Markdown with clear section 
     }
   });
 
+  // 3. Clinical Chatbot route
+  app.post("/api/chat", async (req, res) => {
+    const { messages, grounding, thinkingLevel, image } = req.body;
+    if (!ai) return res.status(500).json({ error: "AI not available" });
+    
+    try {
+      const model = thinkingLevel === 'HIGH' ? 'gemini-3.1-pro-preview' : 'gemini-3.5-flash';
+      const config: any = {
+        systemInstruction: "You are an expert Clinical Co-Pilot...",
+      };
+      if (grounding) config.tools = [{ googleSearch: {} }];
+      if (thinkingLevel === 'HIGH') config.thinkingConfig = { thinkingLevel: 'HIGH' };
+
+      // Format messages for chat
+      const content = messages.map((m: any) => ({
+        role: m.role,
+        parts: [{ text: m.text }]
+      }));
+      
+      if (image) {
+        content[content.length - 1].parts.push({
+          inlineData: { mimeType: image.mimeType, data: image.data }
+        });
+      }
+
+      const response = await ai.models.generateContent({
+        model,
+        contents: content,
+        config,
+      });
+
+      res.json({ text: response.text });
+    } catch (err) {
+      console.error("Chat error:", err);
+      res.status(500).json({ error: "Chat failed" });
+    }
+  });
+
   // 3. Retrieval-Augmented Medicine (RAG) agent
   app.post("/api/rag-agent", async (req, res) => {
     const { 
@@ -316,6 +354,54 @@ Keep your tone clinical, objective, and deeply academic.
     } catch (err: any) {
       console.error("Gemini Explainability API error:", err);
       return res.json({ text: "", localFallback: true });
+    }
+  });
+
+  // 6. MedGemma Medical Knowledge Retriever
+  app.post("/api/medgemma", async (req, res) => {
+    const { query } = req.body;
+    
+    if (!query) {
+      return res.status(400).json({ error: "Query is required." });
+    }
+
+    if (!ai) {
+      return res.json({ text: "MedGemma is currently unavailable.", citations: [] });
+    }
+
+    const instructions = `
+You are MedGemma, a specialized clinical knowledge retrieval assistant. 
+You provide concise, evidence-based, and authoritative clinical definitions and trial evidence summaries.
+You MUST cite major clinical guidelines (e.g., ESC, ACC/AHA) or landmark trials (e.g., PARADIGM-HF, DAPA-HF, EMPHASIS-HF) when relevant to the query.
+Keep responses concise, strictly clinical, and professional.
+
+Return your response strictly in JSON format with fields "text" (string) and "citations" (array of strings).
+
+Query: "${query}"
+    `;
+
+    try {
+      const response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: [instructions],
+      });
+      
+      const responseText = response.text || '';
+      // Simple parsing attempt, assume JSON response
+      const jsonStart = responseText.indexOf('{');
+      const jsonEnd = responseText.lastIndexOf('}') + 1;
+      const jsonString = responseText.substring(jsonStart, jsonEnd);
+      
+      try {
+        const parsed = JSON.parse(jsonString);
+        return res.json(parsed);
+      } catch (e) {
+        // Fallback if parsing fails
+        return res.json({ text: responseText, citations: [] });
+      }
+    } catch (err: any) {
+      console.error("MedGemma error:", err);
+      return res.status(500).json({ error: "Error querying MedGemma." });
     }
   });
 

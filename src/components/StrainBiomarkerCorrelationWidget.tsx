@@ -1,6 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceDot, Label } from 'recharts';
-import { TrendingUp, AlertTriangle, MessageSquare } from 'lucide-react';
+import { TrendingUp, AlertTriangle, MessageSquare, Download } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import html2canvas from 'html2canvas';
 
 export const StrainBiomarkerCorrelationWidget: React.FC<{ activePatient: any }> = ({ activePatient }) => {
   const [biomarker, setBiomarker] = useState<'BNP' | 'Troponin' | 'Creatinine'>('BNP');
@@ -9,6 +12,7 @@ export const StrainBiomarkerCorrelationWidget: React.FC<{ activePatient: any }> 
   const [annotations, setAnnotations] = useState<{ gls: number; val: number; text: string }[]>([]);
   const [selectedPoint, setSelectedPoint] = useState<{ gls: number; val: number } | null>(null);
   const [annotationText, setAnnotationText] = useState('');
+  const widgetRef = useRef<HTMLDivElement>(null);
 
   // Use trajectory data for correlation
   const trajectory = activePatient.trajectory;
@@ -50,14 +54,44 @@ export const StrainBiomarkerCorrelationWidget: React.FC<{ activePatient: any }> 
     }
   };
 
+  const exportReport = async () => {
+    if (!widgetRef.current) return;
+    const doc = new jsPDF();
+    doc.text('Clinical Analysis Report', 10, 10);
+    
+    // Capture correlation plot
+    const canvas = await html2canvas(widgetRef.current);
+    const imgData = canvas.toDataURL('image/png');
+    doc.addImage(imgData, 'PNG', 10, 20, 180, 100);
+    
+    // Add Annotations
+    if (annotations.length > 0) {
+        doc.text('Recent Annotations:', 10, 130);
+        autoTable(doc, {
+            startY: 135,
+            head: [['GLS (%)', 'Biomarker Value', 'Annotation']],
+            body: annotations.map(a => [a.gls.toFixed(1), a.val.toFixed(1), a.text]),
+        });
+    }
+
+    doc.save('Analysis_Report.pdf');
+  };
+
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-2xs" ref={widgetRef}>
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center space-x-2">
             <TrendingUp className="w-5 h-5 text-blue-600" />
             <h3 className="font-display font-bold text-slate-950 text-base">Strain-Biomarker Correlation</h3>
         </div>
         <div className="flex items-center space-x-2">
+            <button 
+                onClick={exportReport}
+                className="text-xs text-blue-600 font-bold flex items-center space-x-1 hover:underline"
+            >
+                <Download className="w-3 h-3" />
+                <span>Export Report</span>
+            </button>
             <label className="flex items-center space-x-1">
                 <input 
                     type="checkbox" 

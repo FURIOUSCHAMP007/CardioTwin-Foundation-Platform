@@ -4,6 +4,8 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { 
   Heart, 
   Activity, 
@@ -47,9 +49,15 @@ import { motion, AnimatePresence } from 'motion/react';
 import { PATIENTS, PAPERS, FEDERATED_NODES, REFRENCED_GUIDELINES } from './data';
 import { PatientProfile, ChatMessage, EventMarker } from './types';
 import { simulatePatientMetrics, parseMarkdown } from './utils';
+import { PatientSelector } from './components/PatientSelector';
 import { ComparisonModal } from './components/ComparisonModal';
+import { PipelineInfoModal } from './components/PipelineInfoModal';
+import { ClinicalChatbot } from './components/ClinicalChatbot';
 import { TrajectoryRiskPanel } from './components/TrajectoryRiskPanel';
+import { TrendAlertConfig } from './components/TrendAlertConfig';
 import { QuickNotesPanel } from './components/QuickNotesPanel';
+import { CardiovascularRiskHeatmapWidget } from './components/CardiovascularRiskHeatmapWidget';
+import { BiomarkerTrajectoryChart } from './components/BiomarkerTrajectoryChart';
 // Optimization 2: Lazy Loading Dashboard Components to optimize bundle size and speed up first paint
 const CausalAISimulator = React.lazy(() => import('./components/CausalAISimulator').then(m => ({ default: m.CausalAISimulator })));
 const ClinicalReasoningAgent = React.lazy(() => import('./components/ClinicalReasoningAgent').then(m => ({ default: m.ClinicalReasoningAgent })));
@@ -162,6 +170,8 @@ export default function App() {
   const [activePhaseIndex, setActivePhaseIndex] = useState<number>(0);
   const [viewMode, setViewMode] = useState<'home' | 'workflow'>('home');
   const [isComparisonModalOpen, setIsComparisonModalOpen] = useState(false);
+  const [isPipelineInfoModalOpen, setIsPipelineInfoModalOpen] = useState(false);
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
   const [expandedPaperId, setExpandedPaperId] = useState<string | null>(null);
   
   // Phase 1 Live Interactive Ingest Tabs and parameters
@@ -181,7 +191,7 @@ export default function App() {
   const [heartAnimationMode, setHeartAnimationMode] = useState<'beating' | 'systole' | 'diastole'>('beating');
   const [heartRotation, setHeartRotation] = useState(0);
   const [showLabels, setShowLabels] = useState(false);
-  const [alert, setAlert] = React.useState<{ isOpen: boolean, message: string, type: 'critical' | 'warning' } | null>(null);
+  const [alert, setAlert] = useState<{ isOpen: boolean, message: string, type: 'critical' | 'warning' } | null>(null);
   const [selectedAgeCohort, setSelectedAgeCohort] = useState<'all' | '<50' | '50-65' | '>65'>('all');
   const [showMarkers, setShowMarkers] = useState<boolean>(true);
   const [visibleMarkerTypes, setVisibleMarkerTypes] = useState<string[]>(['medication', 'exercise', 'hospitalization']);
@@ -246,6 +256,9 @@ export default function App() {
   // Overrides for clinical inputs
   const [patientOverrides, setPatientOverrides] = useState<Record<string, Record<string, any>>>({});
   const [patientNotes, setPatientNotes] = useState<Record<string, string[]>>({});
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortCriteria, setSortCriteria] = useState<'Name' | 'ID' | 'Age'>('Name');
+  const [selectedCategory, setSelectedCategory] = useState<'All' | 'Active' | 'Stable' | 'High-Risk'>('All');
   const [showTuner, setShowTuner] = useState<boolean>(true);
 
   // Phase 1: Custom Patient Creator / File Upload States
@@ -268,14 +281,35 @@ export default function App() {
   // Combine static data with custom patients
   const allPatients = [...PATIENTS, ...customPatientsList];
   const filteredPatients = useMemo(() => {
-    return allPatients.filter(p => {
-      if (selectedAgeCohort === 'all') return true;
-      if (selectedAgeCohort === '<50') return p.age < 50;
-      if (selectedAgeCohort === '50-65') return p.age >= 50 && p.age <= 65;
-      if (selectedAgeCohort === '>65') return p.age > 65;
-      return true;
+    const getCategory = (p: PatientProfile) => {
+        const isHighRisk = (p.nyhaClass === 'III' || p.nyhaClass === 'IV') && (p.ejectionFraction < 30 || p.bnp > 1000);
+        const isStable = (p.nyhaClass === 'I' || p.nyhaClass === 'II') && (p.ejectionFraction >= 40 && p.bnp < 500);
+        if (isHighRisk) return 'High-Risk';
+        if (isStable) return 'Stable';
+        return 'Active';
+    };
+
+    const filtered = allPatients.filter(p => {
+      const matchesAge = selectedAgeCohort === 'all' || 
+        (selectedAgeCohort === '<50' && p.age < 50) ||
+        (selectedAgeCohort === '50-65' && p.age >= 50 && p.age <= 65) ||
+        (selectedAgeCohort === '>65' && p.age > 65);
+      
+      const matchesSearch = searchTerm === '' || 
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        p.id.toLowerCase().includes(searchTerm.toLowerCase());
+        
+      const matchesCategory = selectedCategory === 'All' || getCategory(p) === selectedCategory;
+        
+      return matchesAge && matchesSearch && matchesCategory;
     });
-  }, [allPatients, selectedAgeCohort]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortCriteria === 'Name') return a.name.localeCompare(b.name);
+      if (sortCriteria === 'ID') return a.id.localeCompare(b.id);
+      return a.age - b.age;
+    });
+  }, [allPatients, selectedAgeCohort, searchTerm, sortCriteria, selectedCategory]);
   const baseActivePatient = allPatients.find(p => p.id === selectedPatientId) || allPatients[0];
   const activePatientOverrides = patientOverrides[selectedPatientId] || {};
   const activePatient = {
@@ -285,6 +319,58 @@ export default function App() {
       ...baseActivePatient.medications,
       ...(activePatientOverrides.medications || {})
     }
+  };
+
+  const exportPatientSummary = () => {
+    const doc = new jsPDF();
+    doc.text(`Patient Summary: ${activePatient.name} (ID: ${activePatient.id})`, 10, 10);
+    
+    // Parameters Table
+    autoTable(doc, {
+      startY: 20,
+      head: [['Parameter', 'Value']],
+      body: [
+        ['Age', activePatient.age],
+        ['Ejection Fraction', `${activePatient.ejectionFraction}%`],
+        ['BNP', activePatient.bnp],
+        ['NYHA Class', activePatient.nyhaClass],
+      ],
+    });
+
+    // Medications - assuming medications is an object with keys
+    const medEntries = Object.entries(activePatient.medications || {}).map(([key, value]) => [key, value]);
+    doc.text('Medication Regimen:', 10, (doc as any).lastAutoTable.finalY + 10);
+    autoTable(doc, {
+      startY: (doc as any).lastAutoTable.finalY + 15,
+      head: [['Medication', 'Status/Dose']],
+      body: medEntries,
+    });
+
+    doc.save(`Patient_Summary_${activePatient.id}.pdf`);
+  };
+
+  // Shared Trajectory Logic
+  const traj = activePatient.trajectory || {
+    months: [-12, -6, 0, 1, 3, 12],
+    ef: [24, 24, 24, 24, 24, 24],
+    bnp: [1000, 1000, 1000, 1000, 1000, 1000],
+    lvedv: [200, 200, 200, 200, 200, 200],
+    kidneyRisk: [15, 15, 15, 15, 15, 15]
+  };
+
+  const getInterpolatedMetric = (metricArray: number[], days: number): number => {
+    if (!metricArray || metricArray.length < 6) return 0;
+    if (days <= 0) return metricArray[2]; // Day 0 (Month 0)
+    if (days <= 30) {
+      const fraction = days / 30;
+      return metricArray[2] + fraction * (metricArray[3] - metricArray[2]);
+    }
+    if (days <= 90) {
+      const fraction = (days - 30) / 60;
+      return metricArray[3] + fraction * (metricArray[4] - metricArray[3]);
+    }
+    const fraction = Math.min(1, (days - 90) / 275);
+    return metricArray[4] + fraction * (metricArray[5] - metricArray[4]);
   };
 
   // Dynamic Simulator State
@@ -328,7 +414,7 @@ export default function App() {
     setIsSimulating(false);
   }, [selectedPatientId]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (activePatient.ejectionFraction < 20) {
       setAlert({ isOpen: true, message: `Critical EF detected: ${activePatient.ejectionFraction}%`, type: 'critical' });
     } else if (activePatient.bnp > 2000) {
@@ -650,6 +736,7 @@ export default function App() {
   // Phase 6: Trajectory Metric Select
   const [trajectoryMetric, setTrajectoryMetric] = useState<'ef' | 'bnp' | 'lvedv' | 'fibrosis' | 'mortality' | 'hospitalization' | 'arrhythmia' | 'kidney'>('ef');
   const [trajectoryHoverIdx, setTrajectoryHoverIdx] = useState<number | null>(null);
+  const [metricAlerts, setMetricAlerts] = useState<Record<string, {enabled: boolean, threshold: number}>>({});
 
   // Phase 9: Clinical AI Agent States
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([
@@ -1216,6 +1303,44 @@ export default function App() {
                 <span className="text-[10px] text-slate-400">HR:</span>
                 <Sparkline data={[72, 75, 74, 78, 76, 80]} color="#ef4444" />
             </div>
+            <input
+              type="text"
+              placeholder="Search ID/Name..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="bg-slate-700 text-white text-xs p-1 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-32"
+            />
+            <button
+              onClick={exportPatientSummary}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs p-1 px-2 rounded border border-blue-500 transition-colors"
+            >
+              Export Summary
+            </button>
+            <select
+              value={sortCriteria}
+              onChange={(e) => setSortCriteria(e.target.value as any)}
+              className="bg-slate-700 text-white text-xs p-1 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="Name">Sort by Name</option>
+              <option value="ID">Sort by ID</option>
+              <option value="Age">Sort by Age</option>
+            </select>
+            <div className="flex items-center space-x-1">
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as any)}
+                className="bg-slate-700 text-white text-xs p-1 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="All">All Categories</option>
+                <option value="Active">Active</option>
+                <option value="Stable">Stable</option>
+                <option value="High-Risk">High-Risk</option>
+              </select>
+              <Info 
+                className="w-3.5 h-3.5 text-slate-400 cursor-help" 
+                title="Active: Standard monitoring. Stable: NYHA I/II, EF>=40, BNP<500. High-Risk: NYHA III/IV, EF<30 or BNP>1000."
+              />
+            </div>
             <select
               value={selectedAgeCohort}
               onChange={(e) => setSelectedAgeCohort(e.target.value as any)}
@@ -1226,26 +1351,16 @@ export default function App() {
               <option value="50-65">50-65</option>
               <option value=">65">&gt;65</option>
             </select>
-            <div className="flex space-x-1">
-              {filteredPatients.map(patient => (
-                <button
-                  key={patient.id}
-                  onClick={() => {
-                    setSelectedPatientId(patient.id);
-                    // Automatically route to sandbox workflow if user switches active patient to provide immediate gratification
-                    if (viewMode === 'home') {
-                      setViewMode('workflow');
-                    }
-                  }}
-                  className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all shrink-0 ${
-                    selectedPatientId === patient.id
-                      ? 'bg-blue-600 text-white shadow-sm font-bold'
-                      : 'text-slate-300 hover:bg-slate-700 hover:text-white'
-                  }`}
-                >
-                  {patient.name} ({patient.id})
-                </button>
-              ))}
+            <PatientSelector
+              patients={filteredPatients}
+              selectedId={selectedPatientId}
+              onSelect={(id) => {
+                setSelectedPatientId(id);
+                if (viewMode === 'home') {
+                  setViewMode('workflow');
+                }
+              }}
+            />
               <button
                 onClick={() => setIsComparisonModalOpen(true)}
                 className="text-[10px] bg-slate-800 text-slate-200 px-3 py-1.5 rounded-md hover:bg-slate-700 transition-colors mt-2"
@@ -1254,8 +1369,7 @@ export default function App() {
               </button>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
 
       {/* Connected 14-Phase Pipeline Layout */}
       {viewMode === 'home' ? (
@@ -1375,6 +1489,9 @@ export default function App() {
                   <div>
                     <h3 className="font-display font-extrabold text-sm text-white tracking-wide uppercase flex items-center gap-2">
                       <span>Autonomous Clinical Co-Pilot</span>
+                      <button onClick={() => setIsPipelineInfoModalOpen(true)} className="text-slate-400 hover:text-white transition-colors">
+                        <Info className="w-4 h-4" />
+                      </button>
                       <span className="text-[9px] font-mono bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded border border-blue-500/30">Auto-Run Engine</span>
                     </h3>
                     <p className="text-[11px] text-slate-400">Continuous execution, data synthesis, and live pipeline orchestration across all 14 phases</p>
@@ -2263,7 +2380,25 @@ export default function App() {
 
                           {/* Wearable Continuous Data Stream */}
                           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
-                            <h5 className="text-xs font-bold text-slate-900">24h Heart Rate Trend</h5>
+                            <div className="flex justify-between items-center">
+                                <h5 className="text-xs font-bold text-slate-900">24h Heart Rate Trend</h5>
+                                <button onClick={() => {
+                                    const data = customSeries.length > 0 ? customSeries : Array.from({ length: 24 }, (_, i) => ({ 
+                                        time: i, 
+                                        bpm: activePatient.heartRate + Math.sin(i) * 5 + (Math.random() - 0.5) * 2,
+                                        hrv: 30 + Math.cos(i) * 10 + (Math.random() - 0.5) * 5
+                                    }));
+                                    const csvContent = "data:text/csv;charset=utf-8," + "Time,BPM,HRV\n" + data.map(d => `${d.time},${d.bpm.toFixed(2)},${d.hrv.toFixed(2)}`).join("\n");
+                                    const link = document.createElement("a");
+                                    link.setAttribute("href", encodeURI(csvContent));
+                                    link.setAttribute("download", "heart_rate_data.csv");
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                }} className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded font-bold transition-colors">
+                                    Export Heart Rate Data
+                                </button>
+                            </div>
                             <div className="flex gap-2 text-xs">
                               {['medication', 'exercise', 'hospitalization'].map(type => (
                                 <label key={type} className="flex items-center gap-1 capitalize cursor-pointer">
@@ -4377,33 +4512,7 @@ export default function App() {
                     </p>
                   </div>
 
-                  {traj.lvedv[5] > 180 || traj.bnp[5] > 500 ? (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="bg-red-500/10 border-2 border-red-500 p-4 rounded-xl flex items-center space-x-3 mb-6"
-                    >
-                      <motion.div
-                        animate={{ scale: [1, 1.2, 1] }}
-                        transition={{ repeat: Infinity, duration: 1 }}
-                      >
-                        <AlertTriangle className="w-8 h-8 text-red-500" />
-                      </motion.div>
-                      <div>
-                        <h4 className="font-bold text-red-500">CRITICAL TRAJECTORY ALERT</h4>
-                        <p className="text-sm text-red-400">1-year forecast for LVEDV and/or BNP exceeds safety thresholds.</p>
-                      </div>
-                    </motion.div>
-                  ) : null}
-
                   {(() => {
-                    const traj = activePatient.trajectory || {
-                      months: [-12, -6, 0, 1, 3, 12],
-                      ef: [24, 24, 24, 24, 24, 24],
-                      bnp: [1000, 1000, 1000, 1000, 1000, 1000],
-                      lvedv: [200, 200, 200, 200, 200, 200],
-                      kidneyRisk: [15, 15, 15, 15, 15, 15]
-                    };
                     const alert = traj.lvedv[5] > 180 || traj.bnp[5] > 500;
                     return alert ? (
                       <motion.div
@@ -4426,30 +4535,7 @@ export default function App() {
                   })()}
 
                   {(() => {
-                    const traj = activePatient.trajectory || {
-                      months: [-12, -6, 0, 1, 3, 12],
-                      ef: [24, 24, 24, 24, 24, 24],
-                      bnp: [1000, 1000, 1000, 1000, 1000, 1000],
-                      lvedv: [200, 200, 200, 200, 200, 200],
-                      kidneyRisk: [15, 15, 15, 15, 15, 15]
-                    };
-
                     const alert = traj.lvedv[5] > 180 || traj.bnp[5] > 500;
-
-                    const getInterpolatedMetric = (metricArray: number[], days: number): number => {
-                      if (!metricArray || metricArray.length < 6) return 0;
-                      if (days <= 0) return metricArray[2]; // Day 0 (Month 0)
-                      if (days <= 30) {
-                        const fraction = days / 30;
-                        return metricArray[2] + fraction * (metricArray[3] - metricArray[2]);
-                      }
-                      if (days <= 90) {
-                        const fraction = (days - 30) / 60;
-                        return metricArray[3] + fraction * (metricArray[4] - metricArray[3]);
-                      }
-                      const fraction = Math.min(1, (days - 90) / 275);
-                      return metricArray[4] + fraction * (metricArray[5] - metricArray[4]);
-                    };
 
                     const currentEF = getInterpolatedMetric(traj.ef, twinTimelineDays);
                     const currentBNP = getInterpolatedMetric(traj.bnp, twinTimelineDays);
@@ -4991,14 +5077,6 @@ export default function App() {
                     const isIschemic = activePatient.etiology === 'Ischemic Cardiomyopathy';
                     const isDCM = activePatient.etiology === 'Non-Ischemic Dilated Cardiomyopathy';
 
-                    const traj = activePatient.trajectory || {
-                      months: [-12, -6, 0, 1, 3, 12],
-                      ef: [24, 24, 24, 24, 24, 24],
-                      bnp: [1000, 1000, 1000, 1000, 1000, 1000],
-                      lvedv: [200, 200, 200, 200, 200, 200],
-                      kidneyRisk: [15, 15, 15, 15, 15, 15]
-                    };
-
                     const months = [-12, -6, 0, 1, 3, 12];
                     const xs = [35, 100, 165, 230, 295, 360]; // SVG x coordinates
 
@@ -5223,6 +5301,8 @@ export default function App() {
                     return (
                       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-8 text-left">
                         <TrajectoryRiskPanel patient={activePatient} />
+                        <CardiovascularRiskHeatmapWidget activePatient={activePatient} />
+                        <BiomarkerTrajectoryChart activePatient={activePatient} />
                         
                         {/* 8-PARAMETER SELECTOR GRID */}
                         <div className="space-y-3">
@@ -6288,6 +6368,15 @@ export default function App() {
       {isComparisonModalOpen && (
         <ComparisonModal allPatients={allPatients} onClose={() => setIsComparisonModalOpen(false)} />
       )}
+      {isPipelineInfoModalOpen && (
+        <PipelineInfoModal phase={PHASES[activePhaseIndex]} onClose={() => setIsPipelineInfoModalOpen(false)} />
+      )}
+      {isChatbotOpen && (
+        <ClinicalChatbot onClose={() => setIsChatbotOpen(false)} />
+      )}
+      <button onClick={() => setIsChatbotOpen(true)} className="fixed bottom-8 right-8 bg-emerald-600 text-white p-4 rounded-full shadow-lg hover:bg-emerald-700 z-50">
+        <Sparkles className="w-6 h-6" />
+      </button>
       {isCustomSeriesModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-xl shadow-xl w-[600px] space-y-4">

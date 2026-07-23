@@ -8,6 +8,7 @@ import {
 import { PatientProfile } from '../types';
 import { simulatePatientMetrics } from '../utils';
 import { CausalBenefitChart } from './CausalBenefitChart';
+import { MyocardialStrainHeatmap } from './MyocardialStrainHeatmap';
 
 interface CausalAISimulatorProps {
   activePatient: PatientProfile;
@@ -414,6 +415,11 @@ export function CausalAISimulator({ activePatient }: CausalAISimulatorProps) {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           
+          {/* Heatmap Visualizer */}
+          <div className="md:col-span-4">
+            <MyocardialStrainHeatmap ef={y1Results.ejectionFraction} />
+          </div>
+
           {/* Card 1: Survival Benefit */}
           <div className="bg-slate-900 border border-slate-850 p-4 rounded-xl space-y-2 text-center relative overflow-hidden group">
             <div className="absolute top-0 right-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity">

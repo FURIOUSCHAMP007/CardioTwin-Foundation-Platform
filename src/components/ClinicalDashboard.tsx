@@ -12,6 +12,9 @@ import { ClinicalCorrelationHeatmap } from './ClinicalCorrelationHeatmap';
 import { PopulationHealthView } from './PopulationHealthView';
 import { LongitudinalCardiacStrainPanel } from './LongitudinalCardiacStrainPanel';
 import { StrainBiomarkerCorrelationWidget } from './StrainBiomarkerCorrelationWidget';
+import { MyocardialStrainHeatmap } from './MyocardialStrainHeatmap';
+import { MedGemmaSidebar } from './MedGemmaSidebar';
+import { GLSEFChart } from './GLSEFChart';
 import { 
   Heart, Activity, Layers, Shield, Sparkles, Send, RefreshCw, CheckCircle, 
   ChevronRight, AlertTriangle, Info, TrendingUp, Sliders, Pill, Download, 
@@ -56,6 +59,7 @@ export function ClinicalDashboard({ activePatient, allPatients, updatePatientMed
   const [aiReport, setAiReport] = useState('');
   const [loadingReport, setLoadingReport] = useState(false);
   const [dispatchStatus, setDispatchStatus] = useState<'idle' | 'dispatched'>('idle');
+  const [selectedSegment, setSelectedSegment] = useState('All');
 
   // Local Toast notification system
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -407,8 +411,15 @@ Failed to connect to the central compilation server.
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
 
+        {/* SIDEBAR: MEDGEMMA */}
+        <div className="xl:col-span-3">
+          <div className="sticky top-6">
+            <MedGemmaSidebar />
+          </div>
+        </div>
+
         {/* LEFT COLUMN: DIGITAL TWINS COMPARISON (CURRENT VS FUTURE) */}
-        <div className="xl:col-span-8 space-y-6">
+        <div className="xl:col-span-6 space-y-6">
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
@@ -686,7 +697,28 @@ Failed to connect to the central compilation server.
           </div>
           
           <LongitudinalCardiacStrainPanel activePatient={activePatient} />
-          <StrainBiomarkerCorrelationWidget activePatient={activePatient} />
+          <div className="lg:col-span-7">
+            <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-2xs">
+              <StrainBiomarkerCorrelationWidget activePatient={activePatient} />
+              
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Segment Selection</label>
+                <select 
+                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  value={selectedSegment}
+                  onChange={(e) => setSelectedSegment(e.target.value)}
+                >
+                  <option value="All">All Segments</option>
+                  <option value="Basal">Basal</option>
+                  <option value="Mid">Mid</option>
+                  <option value="Apical">Apical</option>
+                </select>
+              </div>
+
+              <MyocardialStrainHeatmap ef={activePatient.ejectionFraction} selectedSegment={selectedSegment} />
+              <GLSEFChart activePatient={activePatient} />
+            </div>
+          </div>
 
           {/* EXPLAINABILITY INTERACTIVE SHAPLEY SUMMARY CHART */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
@@ -764,7 +796,7 @@ Failed to connect to the central compilation server.
         </div>
 
         {/* RIGHT COLUMN: MEDICATION SIMULATOR & CLINICAL TRIAL RECOM & GENERATE REPORT */}
-        <div className="xl:col-span-4 space-y-6">
+        <div className="xl:col-span-3 space-y-6">
           
           {/* INTERACTIVE MEDICATION SIMULATOR */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">

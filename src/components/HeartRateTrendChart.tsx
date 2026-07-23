@@ -198,7 +198,7 @@ export const HeartRateTrendChart: React.FC<ChartProps> = ({
     // 7-day Rolling Average Line
     const rollingAverageData = data.map((d) => {
         const window = data.filter(p => p.time <= d.time && p.time > d.time - 7);
-        const avgBpm = d3.mean(window, p => p.bpm) || 0;
+        const avgBpm = d3.mean(window, (p: any) => p.bpm) || 0;
         return { time: d.time, bpm: avgBpm, hrv: d.hrv };
     });
 
