@@ -1294,37 +1294,48 @@ export default function App() {
           </div>
 
           {/* Cohesive Patient Global Selector */}
-          <div className="flex items-center space-x-3 bg-slate-800 p-1.5 rounded-lg border border-slate-700 max-w-full overflow-x-auto">
-            <span className="text-xs text-slate-300 font-medium px-2 flex items-center space-x-1 shrink-0">
-              <Users className="w-3.5 h-3.5 text-blue-500" />
-              <span>Active Twin:</span>
-            </span>
-            <div className="flex items-center space-x-2 bg-slate-700 px-2 py-1 rounded border border-slate-600">
-                <span className="text-[10px] text-slate-400">HR:</span>
-                <Sparkline data={[72, 75, 74, 78, 76, 80]} color="#ef4444" />
+            <div className="flex items-center space-x-3 bg-slate-900/40 backdrop-blur-md border border-white/5 rounded-2xl p-1.5 pl-4 pr-3 shadow-xl">
+              <span className="flex items-center space-x-2 text-[10px] font-mono text-slate-400 font-bold uppercase tracking-widest shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                <span>Active Instance:</span>
+              </span>
+              
+              <div className="flex items-center space-x-2 bg-black/20 px-2 py-1 rounded-lg border border-white/5">
+                  <span className="text-[9px] font-mono text-slate-500">TELEMETRY</span>
+                  <Sparkline data={[72, 75, 74, 78, 76, 80]} color="#3b82f6" />
+              </div>
+
+              <div className="h-6 w-[1px] bg-white/5" />
+
+              <input
+                type="text"
+                placeholder="ID Search..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="bg-transparent text-white text-[11px] font-medium py-1 w-28 focus:outline-none placeholder:text-slate-600"
+              />
+
+              <div className="h-6 w-[1px] bg-white/5" />
+
+              <div className="flex items-center space-x-1">
+                <select
+                  value={sortCriteria}
+                  onChange={(e) => setSortCriteria(e.target.value as any)}
+                  className="bg-transparent text-white text-[11px] font-bold p-1 cursor-pointer focus:outline-none"
+                >
+                  <option value="Name">Alpha</option>
+                  <option value="ID">ID Ref</option>
+                  <option value="Age">Cohort</option>
+                </select>
+              </div>
+
+              <button
+                onClick={exportPatientSummary}
+                className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-xl transition-all shadow-lg shadow-blue-900/20 active:scale-95"
+              >
+                Export
+              </button>
             </div>
-            <input
-              type="text"
-              placeholder="Search ID/Name..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-slate-700 text-white text-xs p-1 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-32"
-            />
-            <button
-              onClick={exportPatientSummary}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs p-1 px-2 rounded border border-blue-500 transition-colors"
-            >
-              Export Summary
-            </button>
-            <select
-              value={sortCriteria}
-              onChange={(e) => setSortCriteria(e.target.value as any)}
-              className="bg-slate-700 text-white text-xs p-1 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="Name">Sort by Name</option>
-              <option value="ID">Sort by ID</option>
-              <option value="Age">Sort by Age</option>
-            </select>
             <div className="flex items-center space-x-1">
               <select
                 value={selectedCategory}
@@ -1368,7 +1379,6 @@ export default function App() {
                 Compare Patients
               </button>
             </div>
-          </div>
         </header>
 
       {/* Connected 14-Phase Pipeline Layout */}
@@ -1381,21 +1391,32 @@ export default function App() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: "easeOut" }}
-            className="bg-slate-900/60 backdrop-blur-xl border border-slate-700/50 rounded-3xl p-10 shadow-2xl text-left max-w-3xl"
+            className="bg-slate-900/40 backdrop-blur-2xl border border-white/5 rounded-3xl p-12 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.5)] text-left max-w-3xl relative overflow-hidden group"
           >
-            <h2 className="text-4xl md:text-5xl font-extrabold text-white tracking-tighter font-display mb-6">
-              CardioTwin <span className="text-blue-500">Foundation Platform</span>
-            </h2>
-            <p className="text-lg text-slate-300 leading-relaxed mb-8">
-              An advanced AI ecosystem reconstructing high-fidelity patient digital twins by integrating 3D cardiac MRI spatial geometry, 12-lead ECG temporal rhythms, genomic arrays, and longitudinal EHR narratives to predict heart failure deterioration and simulate guideline-directed medical therapy (GDMT) trajectories.
-            </p>
-            <button
-              onClick={() => setViewMode('workflow')}
-              className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm px-8 py-4 rounded-xl flex items-center space-x-3 transition-all cursor-pointer shadow-lg shadow-blue-900/20"
-            >
-              <span>Launch 14-Phase Sandbox</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
+            {/* Subtle light effect */}
+            <div className="absolute -top-24 -left-24 w-64 h-64 bg-blue-500/10 blur-[100px] rounded-full group-hover:bg-blue-500/15 transition-colors duration-700" />
+            
+            <div className="relative z-10">
+              <h2 className="text-5xl md:text-6xl font-extrabold text-white tracking-tight font-display mb-8 leading-[1.1]">
+                CardioTwin <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-500">Foundation Platform</span>
+              </h2>
+              <p className="text-lg text-slate-400 leading-relaxed mb-10 max-w-2xl font-medium">
+                The industry-standard AI ecosystem for high-fidelity cardiac digital twin reconstruction. Integrating 3D geometry, temporal rhythms, and longitudinal EHR narratives to predict patient trajectory and optimize GDMT protocols with clinical precision.
+              </p>
+              <div className="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-4">
+                <button
+                  onClick={() => setViewMode('workflow')}
+                  className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-widest px-10 py-5 rounded-2xl flex items-center justify-center space-x-3 transition-all cursor-pointer shadow-[0_8px_24px_rgba(37,99,235,0.3)] hover:shadow-[0_12px_32px_rgba(37,99,235,0.4)] hover:-translate-y-0.5 active:translate-y-0"
+                >
+                  <span>Launch Research Sandbox</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <div className="text-[10px] font-mono text-slate-500 flex items-center space-x-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>V3.5 ENGINE READY</span>
+                </div>
+              </div>
+            </div>
           </motion.div>
         </div>
       ) : (
