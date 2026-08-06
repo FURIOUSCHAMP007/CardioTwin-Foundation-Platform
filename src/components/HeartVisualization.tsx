@@ -265,8 +265,18 @@ export const HeartVisualization: React.FC = () => {
                   type: "spring", 
                   stiffness: 100, 
                   damping: 20,
-                  duration: isTourActive && isHovered ? 2 : 0.5,
-                  repeat: isTourActive && isHovered ? Infinity : 0
+                  strokeWidth: {
+                    type: "tween",
+                    ease: "easeInOut",
+                    duration: isTourActive && isHovered ? 2 : 0.5,
+                    repeat: isTourActive && isHovered ? Infinity : 0
+                  },
+                  opacity: {
+                    type: "tween",
+                    ease: "easeInOut",
+                    duration: isTourActive && isHovered ? 2 : 0.5,
+                    repeat: isTourActive && isHovered ? Infinity : 0
+                  }
                 }}
               />
             );
