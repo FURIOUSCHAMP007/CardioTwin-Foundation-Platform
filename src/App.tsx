@@ -46,6 +46,17 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  ReferenceLine
+} from 'recharts';
 import { PATIENTS, PAPERS, FEDERATED_NODES, REFRENCED_GUIDELINES } from './data';
 import { PatientProfile, ChatMessage, EventMarker } from './types';
 import { simulatePatientMetrics, parseMarkdown } from './utils';
@@ -176,6 +187,8 @@ export default function App() {
   
   // Phase 1 Live Interactive Ingest Tabs and parameters
   const [phase1Tab, setPhase1Tab] = useState<'imaging' | 'electrical' | 'physiological' | 'clinical' | 'text' | 'genomics' | 'outcomes'>('imaging');
+  const [phase5Tab, setPhase5Tab] = useState<'remodeling' | 'population'>('remodeling');
+  const [hoveredTrajectoryIndex, setHoveredTrajectoryIndex] = useState<number | null>(null);
   const [mriSlice, setMriSlice] = useState<number>(12);
   const [selectedEcgLead, setSelectedEcgLead] = useState<'I' | 'II' | 'V5'>('II');
   const [ctRotation, setCtRotation] = useState<number>(45);
@@ -1383,37 +1396,36 @@ export default function App() {
 
       {/* Connected 14-Phase Pipeline Layout */}
       {viewMode === 'home' ? (
-        <div className="flex-1 relative overflow-y-auto home-gradient-bg p-8 md:p-12 flex flex-col text-slate-100">
-          <HeartVisualization />
-          
-          <div className="w-full lg:max-w-[52%] space-y-10 relative z-10 pb-20">
+        <div className="flex-1 flex flex-col lg:flex-row overflow-hidden text-slate-100 bg-[#060a13]">
+          {/* Left Column: Scrollable Content Panel */}
+          <div className="flex-1 overflow-y-auto home-gradient-bg p-6 md:p-10 lg:p-12 space-y-12 relative z-10">
             {/* Welcome & Overview Header */}
             <motion.div 
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
-              className="bg-slate-900/40 backdrop-blur-2xl border border-white/5 rounded-3xl p-10 md:p-12 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.5)] text-left relative overflow-hidden group"
+              className="bg-slate-900/60 backdrop-blur-2xl border border-white/5 rounded-3xl p-8 md:p-10 shadow-2xl text-left relative overflow-hidden group"
             >
-              {/* Subtle light effect */}
-              <div className="absolute -top-24 -left-24 w-64 h-64 bg-blue-500/10 blur-[100px] rounded-full group-hover:bg-blue-500/15 transition-colors duration-700" />
+              {/* Subtle accent glow */}
+              <div className="absolute -top-24 -left-24 w-64 h-64 bg-blue-500/5 blur-[100px] rounded-full group-hover:bg-blue-500/10 transition-colors duration-700" />
               
               <div className="relative z-10">
-                <span className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-[0.2em] block mb-3">Cardiovascular Simulation Node</span>
-                <h2 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-white tracking-tight font-display mb-6 leading-[1.1]">
-                  CardioTwin <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-500">Foundation Platform</span>
+                <span className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-[0.25em] block mb-3">Cardiovascular Simulation Node</span>
+                <h2 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-white tracking-tight font-display mb-5 leading-tight">
+                  CardioTwin Foundation Platform
                 </h2>
-                <p className="text-base text-slate-400 leading-relaxed mb-8 max-w-2xl font-medium">
+                <p className="text-sm md:text-base text-slate-300 leading-relaxed mb-8 max-w-2xl font-medium">
                   An Explainable Multimodal Foundation Model and Dynamic Cardiovascular Digital Twin for Personalized Heart Failure Prognostication and Therapy Optimization. Integrating high-fidelity 3D cardiac geometry, temporal 12-lead ECG dynamics, and longitudinal patient clinical records to simulate clinical outcomes and optimize GDMT protocols with precision.
                 </p>
-                <div className="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-4">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
                   <button
                     onClick={() => setViewMode('workflow')}
-                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-widest px-8 py-4.5 rounded-2xl flex items-center justify-center space-x-3 transition-all cursor-pointer shadow-[0_8px_24px_rgba(37,99,235,0.3)] hover:shadow-[0_12px_32px_rgba(37,99,235,0.4)] hover:-translate-y-0.5 active:translate-y-0"
+                    className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-widest px-8 py-4.5 rounded-xl flex items-center justify-center space-x-3 transition-all cursor-pointer shadow-[0_4px_20px_rgba(37,99,235,0.25)] hover:shadow-[0_8px_32px_rgba(37,99,235,0.35)] hover:-translate-y-0.5 active:translate-y-0"
                   >
                     <span>Launch Research Sandbox</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
-                  <div className="text-[10px] font-mono text-slate-500 flex items-center space-x-2">
+                  <div className="text-[10px] font-mono text-slate-400 flex items-center justify-center sm:justify-start space-x-2 bg-slate-950/40 border border-white/5 px-4 py-2.5 rounded-xl">
                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     <span>V3.5 ENGINE READY</span>
                   </div>
@@ -1422,7 +1434,7 @@ export default function App() {
             </motion.div>
 
             {/* Real-time System Telemetry Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 { label: "Multimodal Fusion", value: "99.8%", sub: "Attention Reliability", icon: Sparkles, color: "text-blue-400" },
                 { label: "Active Cohort", value: "142 Patients", sub: "Live Clinical Twins", icon: Users, color: "text-emerald-400" },
@@ -1431,15 +1443,12 @@ export default function App() {
               ].map((item, idx) => {
                 const StatIcon = item.icon;
                 return (
-                  <div key={idx} className="medical-card-glass p-5 rounded-2xl text-left border-t border-white/5 relative overflow-hidden group hover:border-white/10 transition-colors">
-                    <div className="absolute top-2 right-2 opacity-[0.03] group-hover:opacity-10 transition-opacity">
-                      <StatIcon className="w-12 h-12 text-white" />
-                    </div>
-                    <div className="flex items-center space-x-2 mb-2 text-slate-500">
+                  <div key={idx} className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl text-left relative overflow-hidden group hover:border-white/10 transition-colors">
+                    <div className="flex items-center space-x-2 mb-3 text-slate-400">
                       <StatIcon className={`w-3.5 h-3.5 ${item.color}`} />
-                      <span className="text-[9px] font-mono tracking-wider uppercase font-bold">{item.label}</span>
+                      <span className="text-[9px] font-mono tracking-wider uppercase font-bold text-slate-400">{item.label}</span>
                     </div>
-                    <div className="text-xl font-bold font-display text-white mb-0.5">{item.value}</div>
+                    <div className="text-2xl font-bold font-display text-white mb-0.5">{item.value}</div>
                     <div className="text-[10px] text-slate-400 font-medium">{item.sub}</div>
                   </div>
                 );
@@ -1449,54 +1458,58 @@ export default function App() {
             {/* Interactive Pipeline Framework Map */}
             <div className="space-y-4">
               <div className="text-left">
-                <span className="text-[10px] font-mono font-bold text-blue-500 uppercase tracking-[0.2em] block mb-1">Interactive Sandbox Navigation</span>
-                <h3 className="text-2xl font-bold font-display text-white tracking-tight">
-                  14-Phase Foundation Pipeline
+                <span className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-[0.25em] block mb-1.5">Interactive Sandbox Navigation</span>
+                <h3 className="text-xl font-bold font-display text-white tracking-tight">
+                  14-Phase Research Sandbox Pathway
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  Click any computational step below to directly initialize the sandbox simulation at that exact clinical checkpoint.
+                <p className="text-xs text-slate-400">
+                  Initialize the dynamic digital twin simulation directly at any of the key computational checkpoints:
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
                   {
-                    title: "I. DATA DECODING & FUSION",
-                    subtitle: "Ingestion and alignment of complex inputs",
+                    title: "I. Data Ingestion & Fusion",
+                    subtitle: "Alignment of clinical inputs",
                     indices: [0, 1, 2, 3],
-                    gradient: "from-blue-500/5 to-cyan-500/0 border-blue-500/10 hover:border-blue-500/25",
-                    bulletColor: "bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                    borderColor: "border-blue-500/10 hover:border-blue-500/20",
+                    badgeColor: "bg-blue-500/10 text-blue-400 border border-blue-500/20"
                   },
                   {
-                    title: "II. TWIN ENGINE & MODELING",
-                    subtitle: "Patient reconstruction & predictive forecasting",
+                    title: "II. Twin Engine & Modeling",
+                    subtitle: "Continuous state space trajectory",
                     indices: [4, 5, 6, 7],
-                    gradient: "from-indigo-500/5 to-violet-500/0 border-indigo-500/10 hover:border-indigo-500/25",
-                    bulletColor: "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30"
+                    borderColor: "border-indigo-500/10 hover:border-indigo-500/20",
+                    badgeColor: "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
                   },
                   {
-                    title: "III. AGENTS & INTERPRETABILITY",
-                    subtitle: "Clinical grounding, explainability & RAG",
+                    title: "III. Agents & Grounding",
+                    subtitle: "Clinical-BERT & RAG workflows",
                     indices: [8, 9, 10],
-                    gradient: "from-emerald-500/5 to-teal-500/0 border-emerald-500/10 hover:border-emerald-500/25",
-                    bulletColor: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                    borderColor: "border-emerald-500/10 hover:border-emerald-500/20",
+                    badgeColor: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                   },
                   {
-                    title: "IV. FEDERATED CORE & EDGE",
-                    subtitle: "Privacy networks & hardware deployment",
+                    title: "IV. Federated Core & Edge",
+                    subtitle: "Privacy and localized inference",
                     indices: [11, 12, 13],
-                    gradient: "from-amber-500/5 to-orange-500/0 border-amber-500/10 hover:border-amber-500/25",
-                    bulletColor: "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                    borderColor: "border-amber-500/10 hover:border-amber-500/20",
+                    badgeColor: "bg-amber-500/10 text-amber-400 border border-amber-500/20"
                   }
                 ].map((group, gIdx) => (
-                  <div key={gIdx} className={`bg-slate-900/20 backdrop-blur-xl ${group.gradient} p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between`}>
+                  <div key={gIdx} className={`bg-slate-900/30 p-5 rounded-2xl border ${group.borderColor} transition-all duration-300 flex flex-col justify-between`}>
                     <div>
-                      <h4 className="text-[10px] font-mono font-bold text-white tracking-wider uppercase mb-1">{group.title}</h4>
+                      <div className="flex items-center justify-between mb-1">
+                        <h4 className="text-[11px] font-mono font-bold text-white tracking-wide uppercase">{group.title}</h4>
+                        <span className={`text-[8px] font-mono font-bold px-2 py-0.5 rounded ${group.badgeColor}`}>STAGE {gIdx + 1}</span>
+                      </div>
                       <p className="text-[10px] text-slate-400 mb-4">{group.subtitle}</p>
                       
                       <div className="space-y-1.5">
                         {group.indices.map((idx) => {
                           const phase = PHASES[idx];
+                          if (!phase) return null;
                           return (
                             <button
                               key={idx}
@@ -1504,13 +1517,13 @@ export default function App() {
                                 setActivePhaseIndex(idx);
                                 setViewMode('workflow');
                               }}
-                              className="w-full text-left bg-slate-950/30 hover:bg-slate-950/80 border border-white/5 hover:border-white/10 p-2.5 rounded-xl transition-all duration-200 group flex items-center space-x-2.5"
+                              className="w-full text-left bg-slate-950/25 hover:bg-slate-950/70 border border-white/5 hover:border-white/10 p-2.5 rounded-xl transition-all duration-150 group flex items-center space-x-3"
                             >
-                              <div className={`w-5 h-5 rounded-full flex items-center justify-center font-mono text-[9px] font-bold ${group.bulletColor}`}>
+                              <div className="w-5 h-5 rounded-full flex items-center justify-center font-mono text-[9px] font-bold bg-slate-800 text-slate-300 group-hover:bg-blue-600 group-hover:text-white transition-colors">
                                 {phase.num}
                               </div>
                               <div className="flex-1 min-w-0">
-                                <div className="text-[11px] font-bold text-slate-200 group-hover:text-white truncate">{phase.name}</div>
+                                <div className="text-[11px] font-bold text-slate-300 group-hover:text-white truncate">{phase.name}</div>
                                 <div className="text-[9px] text-slate-500 group-hover:text-slate-400 truncate font-medium">{phase.desc}</div>
                               </div>
                               <ChevronRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-white transition-all transform group-hover:translate-x-0.5 shrink-0" />
@@ -1525,27 +1538,43 @@ export default function App() {
             </div>
 
             {/* Real-time Interactive Guide Card */}
-            <div className="bg-gradient-to-br from-slate-900/40 to-slate-950/40 backdrop-blur-2xl border border-white/5 rounded-3xl p-6 md:p-8 text-left relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-4 opacity-5">
-                <Heart className="w-32 h-32 text-blue-500 animate-pulse" />
-              </div>
-              <h4 className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-[0.2em] mb-4 flex items-center space-x-2">
+            <div className="bg-slate-900/40 border border-white/5 rounded-3xl p-6 md:p-8 text-left relative overflow-hidden">
+              <h4 className="text-[10px] font-mono font-bold text-blue-400 uppercase tracking-[0.25em] mb-4 flex items-center space-x-2">
                 <Activity className="w-4 h-4 animate-pulse text-emerald-400" />
-                <span>Anatomical Exploration Guidance</span>
+                <span>Digital Twin Guidance Panel</span>
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {[
-                  { step: "01", title: "Segment Pinning", text: "Click direct anatomical paths on the 3D heart model on the right to pin segments." },
-                  { step: "02", title: "Rotation / Expansion", text: "Toggle 3D Rotation or Exploded view from the overlay console to inspect deep interior layers." },
-                  { step: "03", title: "Cohort Syncing", text: "Switch patients in the top header to see individualized pathologies projected on the visual twin." }
+                  { step: "01", title: "Segment Pinning", text: "Click direct anatomical paths on the 3D heart model to pin segments and examine diagnostic reports." },
+                  { step: "02", title: "Exploded View & Rotation", text: "Toggle 3D Rotation or Exploded view from the overlay console to inspect deep interior layers in real-time." },
+                  { step: "03", title: "Cohort Syncing", text: "Switch patients in the top header to see individualized pathologies projected on the visual twin instantly." }
                 ].map((item, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <span className="text-[10px] font-mono font-bold text-slate-400 bg-white/5 px-2 py-0.5 rounded-md border border-white/5">{item.step}</span>
-                    <h5 className="text-[12px] font-bold text-slate-200 pt-2">{item.title}</h5>
+                  <div key={idx} className="space-y-2">
+                    <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-800/60 px-2 py-0.5 rounded border border-white/5">{item.step}</span>
+                    <h5 className="text-[12px] font-bold text-slate-200 pt-1">{item.title}</h5>
                     <p className="text-[11px] text-slate-400 leading-relaxed font-medium">{item.text}</p>
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+
+          {/* Right Column: Fixed Interactive Heart Model */}
+          <div className="w-full lg:w-[45%] bg-[#080d19]/90 border-t lg:border-t-0 lg:border-l border-white/5 flex flex-col items-center justify-center relative shrink-0 overflow-hidden group">
+            {/* Grid background overlay */}
+            <div className="absolute inset-0 medical-grid opacity-20 pointer-events-none" />
+            
+            {/* Live Indicator Badges */}
+            <div className="absolute top-6 left-6 z-20 flex items-center space-x-2.5 bg-slate-900/85 backdrop-blur-xl border border-white/10 px-4 py-2 rounded-2xl shadow-xl">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-slate-300">Digital Twin Real-Time Stream</span>
+            </div>
+            
+            <div className="w-full h-full flex items-center justify-center">
+              <HeartVisualization />
             </div>
           </div>
         </div>
@@ -4726,7 +4755,35 @@ export default function App() {
 
                     return (
                       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-8">
-                        {/* Dynamic style tag for heart beating */}
+                        {/* Phase 5 Sub-Tabs */}
+                        <div className="flex border-b border-slate-200 -mx-6 px-6 pb-0 mb-4">
+                          <button
+                            onClick={() => setPhase5Tab('remodeling')}
+                            className={`pb-3 text-sm font-semibold border-b-2 px-4 transition-all flex items-center space-x-2 ${
+                              phase5Tab === 'remodeling'
+                                ? 'border-emerald-500 text-emerald-600 font-bold'
+                                : 'border-transparent text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            <Heart className="w-4 h-4" />
+                            <span>Continuous Remodeling Simulation</span>
+                          </button>
+                          <button
+                            onClick={() => setPhase5Tab('population')}
+                            className={`pb-3 text-sm font-semibold border-b-2 px-4 transition-all flex items-center space-x-2 ${
+                              phase5Tab === 'population'
+                                ? 'border-emerald-500 text-emerald-600 font-bold'
+                                : 'border-transparent text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            <TrendingUp className="w-4 h-4" />
+                            <span>Population Comparative Analysis</span>
+                          </button>
+                        </div>
+
+                        {phase5Tab === 'remodeling' ? (
+                          <>
+                            {/* Dynamic style tag for heart beating */}
                         <style>{`
                           @keyframes heartBeat {
                             0% { transform: scale(1); }
@@ -5195,6 +5252,364 @@ export default function App() {
                           </div>
 
                         </div>
+                          </>
+                        ) : (
+                          (() => {
+                            const isHCM = activePatient.etiology === 'Hypertrophic Cardiomyopathy';
+                            const isIschemic = activePatient.etiology === 'Ischemic Cardiomyopathy';
+                            const isDilated = activePatient.etiology === 'Non-Ischemic Dilated Cardiomyopathy';
+                            const isHypertensive = activePatient.etiology === 'Hypertensive Heart Disease';
+
+                            // Ejection Fraction Population Values & Y-Axis Domain
+                            let popEFValues = [28, 29, 30, 32, 34, 36];
+                            let efDomain = [15, 55];
+                            if (isHCM) {
+                              popEFValues = [58, 57, 56, 55, 55, 55];
+                              efDomain = [45, 70];
+                            } else if (isIschemic) {
+                              popEFValues = [28, 29, 30, 32, 34, 36];
+                              efDomain = [15, 55];
+                            } else if (isDilated) {
+                              popEFValues = [24, 25, 26, 28, 30, 32];
+                              efDomain = [10, 50];
+                            } else if (isHypertensive) {
+                              popEFValues = [52, 52, 53, 53, 54, 54];
+                              efDomain = [35, 65];
+                            } else {
+                              popEFValues = [35, 36, 37, 38, 39, 40];
+                              efDomain = [20, 60];
+                            }
+
+                            // BNP Population Values & Y-Axis Domain
+                            let popBNPValues = [850, 900, 950, 700, 500, 380];
+                            let bnpDomain = [100, 1500];
+                            if (isHCM) {
+                              popBNPValues = [450, 480, 520, 420, 380, 350];
+                              bnpDomain = [200, 700];
+                            } else if (isIschemic) {
+                              popBNPValues = [850, 900, 950, 700, 500, 380];
+                              bnpDomain = [100, 1500];
+                            } else if (isDilated) {
+                              popBNPValues = [1100, 1150, 1200, 950, 750, 450];
+                              bnpDomain = [200, 2500];
+                            } else if (isHypertensive) {
+                              popBNPValues = [400, 420, 440, 380, 340, 300];
+                              bnpDomain = [100, 800];
+                            } else {
+                              popBNPValues = [900, 950, 1000, 800, 600, 400];
+                              bnpDomain = [100, 1800];
+                            }
+
+                            const finalPopEF = popEFValues[5];
+                            const basePopBNP = popBNPValues[2]; // month 0 (index 2 corresponds to months list [-12, -6, 0, 1, 3, 12])
+                            const finalPopBNP = popBNPValues[5]; // month 12
+                            
+                            const patientEFDeltaVsPop = traj.ef[5] - finalPopEF;
+                            const patientBnpWashoutRate = ((traj.bnp[2] - traj.bnp[5]) / traj.bnp[2]) * 100;
+                            const popBnpWashoutRate = ((basePopBNP - finalPopBNP) / basePopBNP) * 100;
+
+                            const chartData = traj.months.map((m, idx) => ({
+                              month: m,
+                              label: m < 0 ? `Month ${m}` : m === 0 ? 'Baseline (t)' : `Month +${m}`,
+                              'Patient EF (%)': traj.ef[idx],
+                              'Patient BNP (pg/mL)': traj.bnp[idx],
+                              'Population Avg EF (%)': popEFValues[idx],
+                              'Population Avg BNP (pg/mL)': popBNPValues[idx],
+                            }));
+
+                            return (
+                              <motion.div
+                                initial={{ opacity: 0, y: 15 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0 }}
+                                className="space-y-6 text-left"
+                              >
+                                {/* Upper summary stats block */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                  {/* Stat 1: Patient EF vs Population */}
+                                  <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
+                                    <div className="flex justify-between items-start mb-1">
+                                      <span className="text-[10px] font-mono font-bold text-slate-400 uppercase">1-Yr EF Delta vs Pop</span>
+                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${patientEFDeltaVsPop >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                        {patientEFDeltaVsPop >= 0 ? 'Outperforming' : 'Lagging'}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-baseline space-x-2">
+                                      <span className="text-2xl font-extrabold text-slate-800 font-display">
+                                        {(patientEFDeltaVsPop >= 0 ? '+' : '')}{patientEFDeltaVsPop.toFixed(1)}%
+                                      </span>
+                                      <span className="text-xs text-slate-500 font-medium">variance at Month 12</span>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 mt-2">
+                                      Current patient's ejection fraction is prognosticated to reach <strong className="text-slate-700">{traj.ef[5]}%</strong> vs population average of <strong className="text-slate-700">{finalPopEF}%</strong>.
+                                    </p>
+                                  </div>
+
+                                  {/* Stat 2: BNP Washout Rate */}
+                                  <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
+                                    <div className="flex justify-between items-start mb-1">
+                                      <span className="text-[10px] font-mono font-bold text-slate-400 uppercase">BNP Reduction Rate</span>
+                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${patientBnpWashoutRate > popBnpWashoutRate ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-800'}`}>
+                                        {patientBnpWashoutRate > popBnpWashoutRate ? 'Accelerated' : 'Standard'}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-baseline space-x-2">
+                                      <span className="text-2xl font-extrabold text-slate-800 font-display">
+                                        {patientBnpWashoutRate.toFixed(0)}%
+                                      </span>
+                                      <span className="text-xs text-slate-500 font-medium">patient vs {popBnpWashoutRate.toFixed(0)}% pop</span>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 mt-2">
+                                      Patient's congestion marker washout is prognosticated to be <strong className="text-slate-700">{Math.round(traj.bnp[5])} pg/mL</strong> at 12 months, reflecting high therapy response.
+                                    </p>
+                                  </div>
+
+                                  {/* Stat 3: Cardiorenal Integration */}
+                                  <div className="bg-slate-50 border border-slate-100 p-4 rounded-xl">
+                                    <div className="flex justify-between items-start mb-1">
+                                      <span className="text-[10px] font-mono font-bold text-slate-400 uppercase">Target GDMT Optimization</span>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                                        Class I Recommendation
+                                      </span>
+                                    </div>
+                                    <div className="flex items-baseline space-x-2">
+                                      <span className="text-2xl font-extrabold text-slate-800 font-display">
+                                        Optimal
+                                      </span>
+                                      <span className="text-xs text-slate-500 font-medium">Remodeling Path</span>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 mt-2">
+                                      The trajectory aligns with standard guidelines for {activePatient.etiology} with targeted renin-angiotensin optimization.
+                                    </p>
+                                  </div>
+                                </div>
+
+                                 {/* The Dual-Axis Chart Container */}
+                                 <div className="bg-slate-950 p-5 md:p-6 rounded-2xl border border-slate-900 shadow-xl space-y-4">
+                                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                                     <div>
+                                       <span className="text-[9px] font-mono font-bold text-emerald-400 uppercase tracking-widest block">Comparative Trajectory Plotter</span>
+                                       <h4 className="text-sm font-bold text-white mt-1">Dual-Axis Patient vs. Population Reference Timeline</h4>
+                                     </div>
+                                     
+                                     {/* Custom Legend to fit the dark aesthetic */}
+                                     <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[10px] font-mono font-medium">
+                                       <div className="flex items-center space-x-1.5">
+                                         <span className="w-3 h-0.5 bg-[#10b981] inline-block"></span>
+                                         <span className="text-slate-200">Patient EF</span>
+                                       </div>
+                                       <div className="flex items-center space-x-1.5">
+                                         <span className="w-3.5 h-0.5 border-t border-dashed border-[#10b981] inline-block"></span>
+                                         <span className="text-slate-400">Pop Avg EF</span>
+                                       </div>
+                                       <div className="flex items-center space-x-1.5">
+                                         <span className="w-3 h-0.5 bg-[#f43f5e] inline-block"></span>
+                                         <span className="text-slate-200">Patient BNP</span>
+                                       </div>
+                                       <div className="flex items-center space-x-1.5">
+                                         <span className="w-3.5 h-0.5 border-t border-dashed border-[#f43f5e] inline-block"></span>
+                                         <span className="text-slate-400">Pop Avg BNP</span>
+                                       </div>
+                                     </div>
+                                   </div>
+
+                                   {/* Interactive Synchronized Crosshair HUD */}
+                                   {hoveredTrajectoryIndex !== null && chartData[hoveredTrajectoryIndex] ? (() => {
+                                     const hoverData = chartData[hoveredTrajectoryIndex];
+                                     const pEF = hoverData['Patient EF (%)'];
+                                     const popEF = hoverData['Population Avg EF (%)'];
+                                     const pBNP = hoverData['Patient BNP (pg/mL)'];
+                                     const popBNP = hoverData['Population Avg BNP (pg/mL)'];
+                                     const efDelta = pEF - popEF;
+                                     const bnpDelta = pBNP - popBNP;
+
+                                     return (
+                                       <div className="grid grid-cols-3 gap-2 border border-slate-800 bg-slate-900/40 rounded-xl p-3 text-[11px] font-mono transition-all duration-150">
+                                         <div className="text-left flex flex-col justify-center">
+                                           <span className="text-slate-500 block uppercase font-bold text-[9px] tracking-wider">Hovered Point</span>
+                                           <span className="text-white font-extrabold text-sm mt-0.5">{hoverData.label}</span>
+                                         </div>
+                                         <div className="text-left border-l border-slate-800 pl-3">
+                                           <span className="text-emerald-400 block uppercase font-bold text-[9px] tracking-wider">EF Projections</span>
+                                           <div className="flex items-baseline space-x-1.5 mt-0.5">
+                                             <span className="text-white font-extrabold text-sm">{pEF.toFixed(1)}%</span>
+                                             <span className="text-slate-400">vs {popEF}% pop</span>
+                                           </div>
+                                           <span className={`text-[9px] font-bold mt-0.5 block ${efDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                             ({efDelta >= 0 ? '+' : ''}{efDelta.toFixed(1)}% variance)
+                                           </span>
+                                         </div>
+                                         <div className="text-left border-l border-slate-800 pl-3">
+                                           <span className="text-rose-400 block uppercase font-bold text-[9px] tracking-wider">BNP Projections</span>
+                                           <div className="flex items-baseline space-x-1.5 mt-0.5">
+                                             <span className="text-white font-extrabold text-sm">{Math.round(pBNP)} pg/mL</span>
+                                             <span className="text-slate-400">vs {popBNP} pop</span>
+                                           </div>
+                                           <span className={`text-[9px] font-bold mt-0.5 block ${bnpDelta <= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                             ({bnpDelta >= 0 ? '+' : ''}{Math.round(bnpDelta)} pg/mL variance)
+                                           </span>
+                                         </div>
+                                       </div>
+                                     );
+                                   })() : (
+                                     <div className="flex items-center justify-center border border-dashed border-slate-800 bg-slate-900/10 rounded-xl h-[58px] text-[10px] font-mono text-slate-500 transition-all duration-150">
+                                       Hover over the plot area to activate real-time crosshairs & synchronized parameters HUD
+                                     </div>
+                                   )}
+
+                                   <div className="h-80 w-full">
+                                     <ResponsiveContainer width="100%" height="100%">
+                                       <LineChart
+                                         data={chartData}
+                                         margin={{ top: 20, right: 10, left: 10, bottom: 5 }}
+                                         onMouseMove={(e: any) => {
+                                           if (e && e.activeTooltipIndex !== undefined && e.activeTooltipIndex !== null) {
+                                             setHoveredTrajectoryIndex(e.activeTooltipIndex);
+                                           }
+                                         }}
+                                         onMouseLeave={() => {
+                                           setHoveredTrajectoryIndex(null);
+                                         }}
+                                       >
+                                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" opacity={0.4} />
+                                         <XAxis 
+                                           dataKey="label" 
+                                           stroke="#94a3b8" 
+                                           fontSize={10} 
+                                           tickLine={false}
+                                           axisLine={false}
+                                         />
+                                         <YAxis 
+                                           yAxisId="left"
+                                           stroke="#10b981" 
+                                           fontSize={10}
+                                           domain={efDomain}
+                                           tickFormatter={(v) => `${v}%`}
+                                           axisLine={false}
+                                           tickLine={false}
+                                         />
+                                         <YAxis 
+                                           yAxisId="right"
+                                           orientation="right"
+                                           stroke="#f43f5e" 
+                                           fontSize={10}
+                                           domain={bnpDomain}
+                                           tickFormatter={(v) => `${v}`}
+                                           axisLine={false}
+                                           tickLine={false}
+                                         />
+
+                                         {hoveredTrajectoryIndex !== null && chartData[hoveredTrajectoryIndex] && (
+                                           <>
+                                             <ReferenceLine 
+                                               x={chartData[hoveredTrajectoryIndex].label} 
+                                               stroke="#475569" 
+                                               strokeWidth={1.5} 
+                                               strokeDasharray="3 3" 
+                                             />
+                                             <ReferenceLine 
+                                               y={chartData[hoveredTrajectoryIndex]['Patient EF (%)']} 
+                                               yAxisId="left" 
+                                               stroke="#10b981" 
+                                               strokeWidth={1.5} 
+                                               strokeDasharray="3 3" 
+                                             />
+                                             <ReferenceLine 
+                                               y={chartData[hoveredTrajectoryIndex]['Patient BNP (pg/mL)']} 
+                                               yAxisId="right" 
+                                               stroke="#f43f5e" 
+                                               strokeWidth={1.5} 
+                                               strokeDasharray="3 3" 
+                                             />
+                                           </>
+                                         )}
+
+                                         <Tooltip 
+                                           content={({ active, payload, label }: any) => {
+                                             if (active && payload && payload.length) {
+                                               return (
+                                                 <div className="bg-slate-900/95 backdrop-blur-md text-slate-100 border border-slate-800 p-3 rounded-xl shadow-xl text-left font-sans text-xs space-y-2">
+                                                   <p className="font-bold text-[11px] font-mono tracking-wider text-slate-400 uppercase">{label}</p>
+                                                   <div className="border-t border-slate-800 pt-1.5 space-y-1">
+                                                     {payload.map((entry: any, i: number) => {
+                                                       const isEF = entry.name.includes("EF");
+                                                       const color = isEF ? "text-emerald-400" : "text-rose-400";
+                                                       return (
+                                                         <div key={i} className="flex justify-between items-center gap-8">
+                                                           <span className="text-slate-300 font-medium">{entry.name}:</span>
+                                                           <span className={`font-mono font-bold ${color}`}>
+                                                             {entry.value.toFixed(0)} {isEF ? "%" : "pg/mL"}
+                                                           </span>
+                                                         </div>
+                                                       );
+                                                     })}
+                                                   </div>
+                                                 </div>
+                                               );
+                                             }
+                                             return null;
+                                           }}
+                                         />
+                                         <Line 
+                                           yAxisId="left"
+                                           type="monotone" 
+                                           dataKey="Patient EF (%)" 
+                                           stroke="#10b981" 
+                                           strokeWidth={3}
+                                           dot={{ r: 4, fill: '#10b981', strokeWidth: 0 }}
+                                           activeDot={{ r: 6, fill: '#10b981' }}
+                                           name="Patient EF"
+                                         />
+                                         <Line 
+                                           yAxisId="left"
+                                           type="monotone" 
+                                           dataKey="Population Avg EF (%)" 
+                                           stroke="#34d399" 
+                                           strokeWidth={1.5}
+                                           strokeDasharray="4 4"
+                                           dot={false}
+                                           name="Pop Avg EF"
+                                         />
+                                         <Line 
+                                           yAxisId="right"
+                                           type="monotone" 
+                                           dataKey="Patient BNP (pg/mL)" 
+                                           stroke="#f43f5e" 
+                                           strokeWidth={3}
+                                           dot={{ r: 4, fill: '#f43f5e', strokeWidth: 0 }}
+                                           activeDot={{ r: 6, fill: '#f43f5e' }}
+                                           name="Patient BNP"
+                                         />
+                                         <Line 
+                                           yAxisId="right"
+                                           type="monotone" 
+                                           dataKey="Population Avg BNP (pg/mL)" 
+                                           stroke="#fda4af" 
+                                           strokeWidth={1.5}
+                                           strokeDasharray="4 4"
+                                           dot={false}
+                                           name="Pop Avg BNP"
+                                         />
+                                       </LineChart>
+                                     </ResponsiveContainer>
+                                   </div>
+                                   
+                                   <div className="text-[10px] text-slate-500 text-center font-mono">
+                                     * Comparative curves generated against matching demographics (Age: {activePatient.age}, Etiology: {activePatient.etiology})
+                                   </div>
+                                 </div>
+
+                                {/* Clinical Interpretation Guidance Panel */}
+                                <div className="bg-slate-50 border border-slate-100 rounded-xl p-5 space-y-3">
+                                  <h5 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Clinical Trajectory Interpretation</h5>
+                                  <p className="text-xs text-slate-600 leading-relaxed">
+                                    This dual-axis comparative trajectory visualizes the prognostic remodeling signature. Under guideline-directed medical therapy (GDMT) optimization, Ejection Fraction recovery trajectory is plotted alongside congestive neurohormonal washout (BNP). A healthy patient response is characterized by an upward deflection of the EF trajectory (green solid) exceeding the 50th percentile population baseline, paired with a rapid clearance curve of BNP below standard disease baselines (rose solid).
+                                  </p>
+                                </div>
+                              </motion.div>
+                            );
+                          })()
+                        )}
                       </div>
                     );
                   })()}

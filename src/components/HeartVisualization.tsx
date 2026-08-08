@@ -104,7 +104,7 @@ export const HeartVisualization: React.FC = () => {
   const activeDisplayRegion = hoveredRegion || HEART_REGIONS.find(r => r.id === pinnedRegionId) || null;
 
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-1/2 flex items-center justify-center overflow-hidden pointer-events-none">
+    <div className="relative w-full h-full min-h-[500px] lg:min-h-0 flex items-center justify-center overflow-hidden">
       {/* Background glow */}
       <div className="absolute w-[600px] h-[600px] bg-blue-500/5 blur-[120px] rounded-full animate-pulse" />
 
@@ -262,9 +262,8 @@ export const HeartVisualization: React.FC = () => {
                 className="cursor-pointer transition-colors duration-200 pointer-events-auto"
                 style={{ filter: isActive ? 'url(#glow)' : 'none' }}
                 transition={{ 
-                  type: "spring", 
-                  stiffness: 100, 
-                  damping: 20,
+                  x: { type: "spring", stiffness: 100, damping: 20 },
+                  y: { type: "spring", stiffness: 100, damping: 20 },
                   strokeWidth: {
                     type: "tween",
                     ease: "easeInOut",
